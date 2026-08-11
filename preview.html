@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LUMORA — หน้าพรีวิวดิบ (ไม่ใช่ดีไซน์จริง)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: -apple-system, "Sukhumvit Set", "Noto Sans Thai", sans-serif; background: #14121a; color: #e8e4da; line-height: 1.65; padding: 24px; max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  h2 { font-size: 1.1rem; margin: 28px 0 10px; padding-top: 18px; border-top: 1px solid #2e2a3a; }
+  .note { color: #9a93a8; font-size: .85rem; }
+  .badge { display: inline-block; font-size: .72rem; padding: 1px 8px; border-radius: 99px; border: 1px solid #6b5d8c; color: #b9a8e0; margin-left: 6px; vertical-align: middle; }
+  .badge.warn { border-color: #8c6b3a; color: #dfb37a; }
+  form { background: #1c1926; border: 1px solid #2e2a3a; border-radius: 12px; padding: 16px; margin: 16px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  label { font-size: .8rem; color: #9a93a8; display: block; }
+  input, select { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #3a3450; background: #14121a; color: #e8e4da; font-size: .95rem; }
+  button { grid-column: 1 / -1; padding: 10px; border-radius: 8px; border: 0; background: #6b5d8c; color: #fff; font-size: 1rem; cursor: pointer; }
+  .card { background: #1c1926; border: 1px solid #2e2a3a; border-radius: 12px; padding: 12px 14px; margin: 8px 0; }
+  .card .tag { font-size: .75rem; color: #9a93a8; }
+  .card .line { font-weight: 600; margin: 2px 0 4px; }
+  details summary { cursor: pointer; font-size: .85rem; color: #b9a8e0; }
+  details p { font-size: .9rem; color: #cfc9be; margin-top: 6px; white-space: pre-wrap; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+  .kw { font-size: .78rem; color: #8fa88f; }
+  .err { color: #e08a8a; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>LUMORA <span class="badge warn">หน้าพรีวิวดิบ — ยังไม่ใช่ดีไซน์จริง</span></h1>
+<p class="note">ใช้ตรวจว่า engine + เนื้อหาที่ผ่านตรวจทานแล้วต่อเข้าด้วยกันได้จริง — ระบบโหราศาสตร์ไทยของ LUMORA ใช้ราศีแบบ<b>นิรายนะ (ayanamsa ลาหิรี)</b> ซึ่งอาจต่างจากเว็บที่ใช้สุริยยาตร์จารีต / วันโหราศาสตร์ตัดเวลา 06:00 น. (เกิดก่อนตี 6 นับเป็นวันก่อนหน้า และคืนวันพุธหลัง 18:00 = วันราหู)</p>
+
+<form id="f">
+  <div><label>วันเกิด<input type="date" id="bd" value="1990-05-16" required></label></div>
+  <div><label>เวลาเกิด<input type="time" id="bt" value="20:00" required></label></div>
+  <div><label>ชื่อ-นามสกุล (ไทย, สำหรับเลขศาสตร์)<input type="text" id="nm" placeholder="เช่น สมชาย ใจดี"></label></div>
+  <div><label>เบอร์โทร (สำหรับเบอร์มงคล)<input type="tel" id="ph" placeholder="08xxxxxxxx"></label></div>
+  <div><label>เพศ (สำหรับจื่อเวยโต่วซู่)<select id="gd"><option value="female">หญิง</option><option value="male">ชาย</option></select></label></div>
+  <div><label>สถานที่เกิด<select id="pl"><option value="13.7563,100.5018">กรุงเทพฯ (ค่าเดียวใน preview)</option></select></label></div>
+  <button type="submit">ดูดวงทุกศาสตร์</button>
+</form>
+<div id="out"></div>
+
+<script src="vendor/astronomy.browser.js"></script>
+<script type="module">
+import "./src/engine/systems/thai.js";
+import "./src/engine/systems/tarot.js";
+import "./src/engine/systems/numerology.js";
+import "./src/engine/systems/zwds.js";
+import { getSystem } from "./src/engine/registry.js";
+import { thaiNatalContent } from "./content/thai-natal.js";
+import { thaiThaksaContent } from "./content/thai-thaksa.js";
+import { thaiDailyRuekContent } from "./content/thai-daily-ruek.js";
+import { thaiDailyLunarContent } from "./content/thai-daily-lunar.js";
+import { thaiBridgeDayContent, thaiKalakiniAlertContent } from "./content/thai-bridge-day.js";
+import { tarotContent } from "./content/tarot.js";
+import { numerologyContent } from "./content/numerology.js";
+import { thaiUiContent } from "./content/thai-ui.js";
+import { lunarMonthLabel } from "./src/engine/systems/thai.js";
+
+// C2 อยู่ระหว่างตรวจทาน — โหลดแบบเผื่อพัง หน้าอื่นต้องยังใช้ได้
+let thaiBridgeWatchContent = null;
+try { ({ thaiBridgeWatchContent } = await import("./content/thai-bridge-watch.js")); } catch { /* ยังไม่พร้อมก็ข้าม */ }
+
+const out = document.getElementById("out");
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const card = (tag, line, body, extra = "") =>
+  `<div class="card"><div class="tag">${esc(tag)}</div><div class="line">${esc(line)}</div>` +
+  (body ? `<details><summary>อ่านเต็ม</summary><p>${esc(body)}</p></details>` : "") + extra + `</div>`;
+
+document.getElementById("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const [lat, lon] = document.getElementById("pl").value.split(",").map(Number);
+  const user = {
+    birthDate: document.getElementById("bd").value,
+    birthTime: document.getElementById("bt").value,
+    birthPlace: { lat, lon },
+    utcOffsetHours: 7,
+    fullNameThai: document.getElementById("nm").value.trim(),
+    phoneNumber: document.getElementById("ph").value.trim(),
+    gender: document.getElementById("gd").value,
+  };
+  let html = "";
+
+  // ── โหราศาสตร์ไทย ──
+  try {
+    const r = getSystem("thai-lakhana").compute(user, { Astronomy: window.Astronomy, now: new Date() });
+    const d = r.daily, cs = d.lunar.chulasakarat;
+    html += `<h2>โหราศาสตร์ไทย — พื้นดวงถาวร <span class="badge">ผ่านตรวจทานแล้ว</span></h2>`;
+    const lg = thaiNatalContent.lagna[r.lagna.rasi];
+    html += card(`ลัคนาราศี${r.lagna.rasi} (นิรายนะ-ลาหิรี)`, lg.line, lg.body);
+    const dl = thaiNatalContent.dayLord[r.dayLord];
+    html += card(`เจ้าวันเกิด: ${r.dayLord}`, dl.line, dl.body,
+      `<div class="kw">${esc(thaiUiContent.ui["daylord-cutoff"].line)}</div>`);
+    const kk = thaiNatalContent.kalakini[r.kalakiniPlanet];
+    html += card(`ดาวกาลกิณีประจำดวง: ${r.kalakiniPlanet}`, kk.line, kk.body);
+    html += `<div class="grid2">` + Object.entries(r.thaksaRole).map(([p, role]) => {
+      const c = thaiThaksaContent[`${p}|${role}`];
+      return card(`${p} → ภูมิ${role}`, c.line, c.body);
+    }).join("") + `</div>`;
+
+    html += `<h2>โหราศาสตร์ไทย — วันนี้ (${new Date().toLocaleString("th-TH")}) <span class="badge">ผ่านตรวจทานแล้ว</span></h2>`;
+    const rk = thaiDailyRuekContent[String(d.ruek.ruekId)];
+    html += card(`ฤกษ์บนตอนนี้: ${rk.name}`, rk.overview.line, rk.overview.body);
+    for (const dd of ["work", "love", "rhythm"]) html += card(`${rk.name} — ${rk[dd].label}`, rk[dd].line, rk[dd].body);
+    const di = thaiDailyLunarContent.dithi[`${cs.phase}|${cs.dayInPhase}`];
+    html += card(`ดิถี: ${cs.phase} ${cs.dayInPhase} ค่ำ ${lunarMonthLabel(cs.month)} ปี${cs.yearAnimal}`, di.line, di.body);
+    if (d.wanPhra) { const wp = thaiDailyLunarContent.wanPhra[d.wanPhra]; html += card(`วันพระ (ปักขคณนา)`, wp.line, wp.body); }
+    const mo = thaiDailyLunarContent.month[String(cs.month)];
+    html += card(lunarMonthLabel(cs.month), mo.line, mo.body);
+    const ya = thaiDailyLunarContent.yearAnimal[cs.yearAnimal];
+    html += card(`ปีนักษัตร: ${cs.yearAnimal}`, ya.line, ya.body);
+    const b7 = thaiDailyLunarContent.dayLord[d.dayLord];
+    html += card(`เจ้าวันวันนี้: ${d.dayLord}`, b7.line, b7.body);
+    const c1 = thaiBridgeDayContent[`${d.dayLord}|${d.thaksaBridge.dayLordRole}`];
+    html += card(`ชั้นเชื่อม: วัน${d.dayLord} × ภูมิ${d.thaksaBridge.dayLordRole}ของคุณ`, c1.line, c1.body);
+    if (thaiBridgeWatchContent) {
+      const c2 = thaiBridgeWatchContent[`${d.currentWatch.planet}|${d.thaksaBridge.currentWatchRole}`];
+      if (c2) html += card(`ยามนี้ (${d.currentWatch.planet}) × ภูมิ${d.thaksaBridge.currentWatchRole}ของคุณ`, c2.line, c2.body);
+    } else {
+      html += `<div class="card"><div class="tag">การ์ดรายยาม (C2)</div><div class="note">เนื้อหาอยู่ระหว่างแก้/ตรวจทาน ยังไม่แสดงในพรีวิว</div></div>`;
+    }
+    if (d.thaksaBridge.isKalakiniDay || d.thaksaBridge.isKalakiniWatch) {
+      const c3 = thaiKalakiniAlertContent[r.kalakiniPlanet];
+      html += card(c3.label, c3.line, c3.body);
+    }
+  } catch (err) { html += `<p class="err">ไทย: ${esc(err.message)}</p>`; }
+
+  // ── ทาโรต์ ──
+  try {
+    html += `<h2>ไพ่ทาโรต์ (สุ่ม 1 ใบ ณ วินาทีที่กด) <span class="badge">ผ่านตรวจทานแล้ว</span></h2>`;
+    const t = getSystem("tarot").compute({}, { seed: Date.now() });
+    const tc = tarotContent[t.cardIndex];
+    const side = t.reversed ? tc.reversed : tc.upright;
+    html += card(`${tc.nameTh} (${tc.nameEn}) — ${t.reversed ? "กลับหัว" : "หงาย"}`, side.line, side.body,
+      `<div class="kw">${(t.reversed ? tc.keywords.reversed : tc.keywords.upright).join(" · ")}</div>`);
+  } catch (err) { html += `<p class="err">ทาโรต์: ${esc(err.message)}</p>`; }
+
+  // ── เลขศาสตร์ ──
+  if (user.fullNameThai) {
+    try {
+      html += `<h2>เลขศาสตร์ (วันเกิด + ชื่อ RTGS) <span class="badge warn">เนื้อหาร่าง — ยังไม่ผ่านตรวจทาน</span></h2>`;
+      const n = getSystem("birth-numerology").compute(user);
+      html += `<p class="note">ชื่อของคุณถูกถอดเป็นอักษรโรมัน (RTGS) ว่า “${esc(n.romanizedName)}” — ถ้าไม่ตรงกับที่ใช้จริง ผลเลขชื่ออาจคลาดเคลื่อน</p>`;
+      const lp = numerologyContent[n.lifePath], ex = numerologyContent[n.expression];
+      if (lp) html += card(`เลขพลังชีวิต (Life Path): ${n.lifePath}`, lp.lifePath.line, lp.lifePath.body);
+      if (ex) html += card(`เลขการแสดงออก (Expression): ${n.expression}`, ex.expression.line, ex.expression.body);
+    } catch (err) { html += `<p class="err">เลขศาสตร์: ${esc(err.message)}</p>`; }
+  }
+
+  // ── เบอร์มงคล ──
+  if (user.phoneNumber) {
+    try {
+      html += `<h2>เบอร์มงคล (เลขท้าย 8 หลัก) <span class="badge">ตาราง thedailymu — แหล่งเดียว</span></h2>`;
+      const p = getSystem("phone-luck").compute(user);
+      html += `<div class="grid2">` + p.pairs.map((pr) =>
+        pr.unclassified
+          ? card(`คู่ ${pr.pair}`, "ไม่มีข้อมูลในตาราง", "คู่เลขนี้แหล่งอ้างอิงไม่จัดกลุ่มไว้ ระบบจึงไม่เดา")
+          : card(`คู่ ${pr.pair} — ${pr.groupInfo.nameTh}`, pr.groupInfo.meaning, null)
+      ).join("") + `</div>`;
+    } catch (err) { html += `<p class="err">เบอร์มงคล: ${esc(err.message)}</p>`; }
+  }
+
+  // ── Zi Wei Dou Shu ──
+  try {
+    html += `<h2>จื่อเวยโต่วซู่ (Zi Wei Dou Shu) <span class="badge warn">engine อย่างเดียว — ยังไม่มีเนื้อหาคำทำนาย</span></h2>`;
+    const z = getSystem("zi-wei-dou-shu").compute(user);
+    html += `<p class="note">ราศี ${esc(z.sign)} · นักษัตรจีน ${esc(z.zodiac)} · สี่เสา: ${esc(z.fourPillars)}</p><div class="grid2">`;
+    html += z.palaces.map((pal) => card(`วัง ${pal.name}`, pal.majorStars.join(" · ") || "(ไม่มีดาวหลัก)", null)).join("") + `</div>`;
+  } catch (err) { html += `<p class="err">จื่อเวยโต่วซู่: ${esc(err.message)}</p>`; }
+
+  // ── อภิธาน (ก้อน D) ──
+  html += `<h2>อภิธานศัพท์โหราศาสตร์ไทย <span class="badge">ผ่านตรวจทานแล้ว</span></h2>`;
+  html += card(thaiUiContent.system["nirayana-badge"].label, thaiUiContent.system["nirayana-badge"].line, thaiUiContent.system["nirayana-badge"].body);
+  html += card(thaiUiContent.system["nirayana-note"].label, thaiUiContent.system["nirayana-note"].line, thaiUiContent.system["nirayana-note"].body);
+  html += `<div class="grid2">` + Object.values(thaiUiContent.glossary).map((g) => card(g.label, g.line, g.body)).join("") + `</div>`;
+
+  out.innerHTML = html;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "lumora",
+  "version": "1.0.0",
+  "description": "เว็บ/PWA ดูดวงรวมหลายศาสตร์",
+  "main": "app.js",
+  "type": "module",
+  "scripts": {
+    "build:vendor": "esbuild node_modules/iztro/lib/index.js --bundle --format=esm --minify --outfile=vendor/iztro.bundle.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "astronomy-engine": "^2.1.19",
+    "iztro": "^2.5.8"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.1"
+  }
+}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>LUMORA — ดูดวงหลายศาสตร์ในที่เดียว</title>
+<meta name="description" content="โหราศาสตร์ไทย ไพ่ทาโรต์ เลขศาสตร์ เบอร์มงคล และจื่อเวยโต่วซู่ — คำนวณบนเครื่องของคุณ ไม่มีบัญชี ไม่มีเซิร์ฟเวอร์">
+<meta name="theme-color" content="#0e0c16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e0c16'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23c9b6f5' stroke-width='2'/%3E%3Ccircle cx='16' cy='9' r='2' fill='%23e8c46a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap" id="app">
+    <p class="muted" id="boot-msg" style="text-align:center;padding:40px 0">กำลังโหลด…</p>
+  </main>
+  <script src="vendor/astronomy.browser.js"></script>
+  <script type="module" src="app.js"></script>
+  <script>
+    // กันหน้าค้างที่ "กำลังโหลด…" ถ้าโหลดสคริปต์ไม่สำเร็จหรือเบราว์เซอร์เก่าไม่รองรับ ES module
+    // (ผู้ทดสอบภายนอกใช้เบราว์เซอร์อะไรก็ได้ ต้องเห็นข้อความบอกเหตุ ไม่ใช่หน้าเปล่า)
+    // เก็บ error จริงไว้แสดงด้วย ไม่งั้นข้อความกว้าง ๆ วินิจฉัยอะไรไม่ได้เลย
+    var LUMORA_ERR = [];
+    window.addEventListener("error", function (e) {
+      LUMORA_ERR.push(e.message + (e.filename ? "\n" + e.filename + ":" + e.lineno : ""));
+    }, true);
+    window.addEventListener("unhandledrejection", function (e) {
+      LUMORA_ERR.push("promise: " + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+    });
+    setTimeout(function () {
+      var app = document.getElementById("app");
+      // เช็คจาก **ของจริง**: ถ้าข้อความ "กำลังโหลด…" ยังอยู่ แปลว่า app.js ยังไม่ได้วาดอะไรเลย
+      // (เดิมเช็คจากธงที่ app.js ต้องปัก ซึ่งพังทันทีถ้าเบราว์เซอร์ cache app.js ตัวเก่าไว้
+      //  แล้วไปเขียนทับหน้าที่ทำงานได้อยู่ดี ๆ — ห้ามให้ fallback มีสิทธิ์ลบหน้าที่ render สำเร็จแล้ว)
+      if (app && document.getElementById("boot-msg")) {
+        var esc = function (s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); };
+        var detail = LUMORA_ERR.length
+          ? '<pre style="text-align:left;white-space:pre-wrap;font-size:12px;background:#1a1526;padding:12px;border-radius:8px;overflow-x:auto">' + esc(LUMORA_ERR.join("\n\n")) + '</pre>'
+          : '<p class="muted" style="font-size:13px">ไม่มีข้อความ error จากเบราว์เซอร์ — ถ้าเปิดไฟล์ด้วย file:// ให้เปิดผ่าน http://localhost แทน เพราะ ES module ใช้กับ file:// ไม่ได้</p>';
+        app.innerHTML = '<div style="padding:32px 16px"><p class="err" style="text-align:center">เปิดหน้านี้ไม่สำเร็จ</p>'
+          + '<p class="muted" style="text-align:center;font-size:13px">ลองรีเฟรชแบบล้างแคช (Cmd+Shift+R) — ถ้ายังไม่หาย ส่งข้อความด้านล่างนี้ให้ผู้พัฒนา</p>'
+          + detail + '</div>';
+      }
+    }, 8000);
+  </script>
+</body>
+</html>
